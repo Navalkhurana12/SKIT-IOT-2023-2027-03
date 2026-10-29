@@ -120,10 +120,17 @@ function Navbar() {
               );
             })}
 
-            <button className="mt-2 rounded-lg bg-blue-600 px-4 py-3 text-white">
-              Login
-            </button>
+            
 
+            <button
+              onClick={() => {
+              setMenuOpen(false);
+              onLogin?.();
+            }}
+            className="mt-2 rounded-lg bg-blue-600 px-4 py-3 text-white"
+            >
+            Login
+            </button>
           </nav>
         </div>
       )}
