@@ -17,7 +17,10 @@ const app = express();
 app.use(cookieParser());
 app.use(
   cors({
-    origin: "https://skit-iot-2023-2027-03-fpys.vercel.app",
+    origin: [
+      "http://localhost:5173",
+      "https://skit-iot-2023-2027-03-fpys.vercel.app",
+    ],
     credentials: true,
   })
 );

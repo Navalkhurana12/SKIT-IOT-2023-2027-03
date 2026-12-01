@@ -13,7 +13,10 @@ import {
 import Sidebar from "../components/dashboard/Sidebar";
 import Navbar from "../components/dashboard/Navbar";
 import StatCard from "../components/dashboard/StatCard";
-
+import BrowseComponents from "../components/student/BrowseComponents";
+import Cart from "../components/student/Cart";
+import MyRequests from "../components/student/MyRequests";
+import ReturnStatus from "../components/student/ReturnStatus";
 import api from "../services/api";
 import { logoutUser } from "../features/auth/authSlice";
 
@@ -323,24 +326,33 @@ console.log(
   );
 
   // TEMPORARY SECTIONS
-  const renderContent = () => {
-    if (activePage === "Dashboard") {
+ const renderContent = () => {
+  switch (activePage) {
+    case "Dashboard":
       return <DashboardOverview />;
-    }
 
-    return (
-      <div className="rounded-xl border border-slate-200 bg-white p-8 shadow-sm">
-        <h2 className="text-xl font-bold text-[#102C57]">
-          {activePage}
-        </h2>
+    case "Browse Components":
+      return <BrowseComponents />;
+    case "Cart":
+      return <Cart />;
+    case "My Requests":
+      return <MyRequests />;  
+    case "Return Status":
+      return <ReturnStatus />;  
+    default:
+      return (
+        <div className="rounded-xl border border-slate-200 bg-white p-8 shadow-sm">
+          <h2 className="text-xl font-bold text-[#102C57]">
+            {activePage}
+          </h2>
 
-        <p className="mt-3 text-slate-500">
-          This section will be connected in the next development step.
-        </p>
-      </div>
-    );
-  };
-
+          <p className="mt-3 text-slate-500">
+            This section will be connected in the next development step.
+          </p>
+        </div>
+      );
+  }
+};
   return (
     <div className="flex min-h-screen bg-slate-50">
       <Sidebar

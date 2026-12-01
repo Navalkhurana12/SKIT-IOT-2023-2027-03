@@ -1,53 +1,66 @@
 
-const express = require("express");
-const router = express.Router();
+  const express = require("express");
+  const router = express.Router();
 
-const {
-  createIssueRequest,
-  getAllIssueRequests,
-  getMyIssueRequests,
-  approveIssueRequest,
-  rejectIssueRequest,
-  returnIssueRequest,
-  getOverdueIssueRequests,
-} = require("../controllers/issueRequestController");
+  const {
+    createIssueRequest,
+    getAllIssueRequests,
+    getMyIssueRequests,
+    approveIssueRequest,
+    rejectIssueRequest,
+    returnIssueRequest,
+    getOverdueIssueRequests,
+    getStudentUsageReport, // Added
+  } = require("../controllers/issueRequestController");
 
-const { protect } = require("../middleware/authMiddleware");
-const { adminOnly } = require("../middleware/adminMiddleware");
+  const { protect } = require("../middleware/authMiddleware");
+  const { adminOnly } = require("../middleware/adminMiddleware");
 
-// Student routes
-router.post("/", protect, createIssueRequest);
-router.get("/my", protect, getMyIssueRequests);
+  // Student routes
+  router.post("/", protect, createIssueRequest);
+  router.get("/my", protect, getMyIssueRequests);
 
-// Admin routes
-router.get("/", protect, adminOnly, getAllIssueRequests);
+  // Admin routes
+  router.get("/", protect, adminOnly, getAllIssueRequests);
 
-router.get(
-  "/overdue",
-  protect,
-  adminOnly,
-  getOverdueIssueRequests
-);
+  // Student Usage Reports
+  router.get(
+    "/student-reports",
+    protect,
+    adminOnly,
+    getStudentUsageReport
+  );
 
-router.patch(
-  "/:id/approve",
-  protect,
-  adminOnly,
-  approveIssueRequest
-);
+  // Overdue Requests
+  router.get(
+    "/overdue",
+    protect,
+    adminOnly,
+    getOverdueIssueRequests
+  );
 
-router.patch(
-  "/:id/reject",
-  protect,
-  adminOnly,
-  rejectIssueRequest
-);
+  // Approve Request
+  router.patch(
+    "/:id/approve",
+    protect,
+    adminOnly,
+    approveIssueRequest
+  );
 
-router.put(
-  "/:id/return",
-  protect,
-  adminOnly,
-  returnIssueRequest
-);
+  // Reject Request
+  router.patch(
+    "/:id/reject",
+    protect,
+    adminOnly,
+    rejectIssueRequest
+  );
 
-module.exports = router;
+  // Return Request
+  router.put(
+    "/:id/return",
+    protect,
+    adminOnly,
+    returnIssueRequest
+  );
+
+  module.exports = router;

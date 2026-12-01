@@ -29,7 +29,8 @@ import Signup from "./pages/Signup";
 import StudentDashboard from "./pages/StudentDashboard";
 import AdminDashboard from "./pages/AdminDashboard";
 import VerifyOTP from "./pages/VerifyOtp";
-
+import BrowseComponents from "./components/student/BrowseComponents";
+import Cart from "./components/student/Cart";
 import api from "./services/api";
 import { setCredentials, logoutUser } from "./features/auth/authSlice";
 
@@ -707,9 +708,35 @@ function App() {
           )
         }
       />
+      <Route
+        path="/student/browse-components"
+        element={
+          loading ? (
+            <div>Checking authentication...</div>
+          ) : user?.role === "user" ? (
+            <BrowseComponents />
+          ) : (
+            <Navigate to="/login" replace />
+          )
+        }
+      />
 
+      {/* Student Cart */}
+      <Route
+        path="/student/cart"
+        element={
+          loading ? (
+            <div>Checking authentication...</div>
+          ) : user?.role === "user" ? (
+            <Cart />
+          ) : (
+            <Navigate to="/login" replace />
+          )
+        }
+      />
       {/* Unknown URL */}
       <Route path="*" element={<Navigate to="/" replace />} />
+      
     </Routes>
   );
 }

@@ -13,8 +13,11 @@ class AppError extends Error {
 }
 
 // ================= CREATE ISSUE REQUEST =================
+// Stock is reserved immediately when student submits request.
 
 const createIssueRequest = async (req, res) => {
+  const session = await mongoose.startSession();
+
   try {
     const { items, reason } = req.body;
 
@@ -24,37 +27,25 @@ const createIssueRequest = async (req, res) => {
       typeof reason !== "string" ||
       !reason.trim()
     ) {
-      throw new AppError(
-        "Items and a valid reason are required",
-        400
-      );
+      throw new AppError("Items and a valid reason are required", 400);
     }
 
     if (items.length > 50) {
-      throw new AppError(
-        "Maximum 50 different components allowed",
-        400
-      );
+      throw new AppError("Maximum 50 different components allowed", 400);
     }
 
     if (!req.user || !req.user._id) {
       throw new AppError("Authentication required", 401);
     }
 
-    if (
-      !req.user.name ||
-      !req.user.rollNo ||
-      !req.user.phone
-    ) {
-      throw new AppError(
-        "Complete student profile is required",
-        400
-      );
+    if (!req.user.name || !req.user.rollNo || !req.user.phone) {
+      throw new AppError("Complete student profile is required", 400);
     }
 
     const validatedItems = [];
     const componentIds = new Set();
 
+    // Validate cart data before starting the transaction.
     for (const item of items) {
       if (!item || typeof item !== "object") {
         throw new AppError("Invalid cart item", 400);
@@ -66,10 +57,7 @@ const createIssueRequest = async (req, res) => {
         typeof component !== "string" ||
         !mongoose.isValidObjectId(component)
       ) {
-        throw new AppError(
-          "Valid component ID is required",
-          400
-        );
+        throw new AppError("Valid component ID is required", 400);
       }
 
       if (
@@ -77,10 +65,7 @@ const createIssueRequest = async (req, res) => {
         !Number.isSafeInteger(quantity) ||
         quantity <= 0
       ) {
-        throw new AppError(
-          "Quantity must be a positive integer",
-          400
-        );
+        throw new AppError("Quantity must be a positive integer", 400);
       }
 
       const componentId = component.toLowerCase();
@@ -94,54 +79,104 @@ const createIssueRequest = async (req, res) => {
 
       componentIds.add(componentId);
 
-      const componentData =
-        await Component.findById(component);
-
-      if (!componentData) {
-        throw new AppError("Component not found", 404);
-      }
-
-      if (componentData.quantity < quantity) {
-        throw new AppError(
-          `Only ${componentData.quantity} ${componentData.name} available`,
-          400
-        );
-      }
-
       validatedItems.push({
-        component: componentData._id,
-        componentName: componentData.name,
+        component: new mongoose.Types.ObjectId(component),
         quantity,
       });
     }
 
-    const issueRequest = await IssueRequest.create({
-      user: req.user._id,
-      name: req.user.name,
-      rollNo: req.user.rollNo,
-      phone: req.user.phone,
-      items: validatedItems,
-      reason: reason.trim(),
+    let createdRequest;
+
+    await session.withTransaction(async () => {
+      const requestItems = [];
+
+      // Decrease stock for every requested component.
+      for (const item of validatedItems) {
+        const updatedComponent = await Component.findOneAndUpdate(
+          {
+            _id: item.component,
+            quantity: { $gte: item.quantity },
+          },
+          {
+            $inc: { quantity: -item.quantity },
+          },
+          {
+            new: true,
+            session,
+            runValidators: true,
+          }
+        );
+
+        if (!updatedComponent) {
+          const exists = await Component.exists({
+            _id: item.component,
+          }).session(session);
+
+          if (!exists) {
+            throw new AppError("Component not found", 404);
+          }
+
+          throw new AppError(
+            `Only ${(
+              await Component.findById(item.component)
+                .session(session)
+                .select("quantity")
+            )?.quantity ?? 0} units available for ${
+              (
+                await Component.findById(item.component)
+                  .session(session)
+                  .select("name")
+              )?.name || "this component"
+            }`,
+            400
+          );
+        }
+
+        requestItems.push({
+          component: updatedComponent._id,
+          componentName: updatedComponent.name,
+          quantity: item.quantity,
+        });
+      }
+
+      // Create request only after stock reservation.
+      const [issueRequest] = await IssueRequest.create(
+        [
+          {
+            user: req.user._id,
+            name: req.user.name,
+            rollNo: req.user.rollNo,
+            phone: req.user.phone,
+            items: requestItems,
+            reason: reason.trim(),
+            status: "pending",
+          },
+        ],
+        { session }
+      );
+
+      createdRequest = issueRequest;
     });
 
     return res.status(201).json({
-      message: "Issue request submitted successfully",
-      issueRequest,
+      message: "Issue request submitted successfully. Stock reserved.",
+      issueRequest: createdRequest,
     });
   } catch (error) {
     console.error("Create Issue Request Error:", error);
 
     return res.status(error.statusCode || 500).json({
-      message:
-        error.statusCode
-          ? error.message
-          : "Server error while creating issue request",
+      message: error.statusCode
+        ? error.message
+        : "Server error while creating issue request",
     });
+  } finally {
+    await session.endSession();
   }
 };
 
 // ================= GET ALL ISSUE REQUESTS =================
-// This endpoint must be admin-protected in routes.
+// Admin protected route.
 
 const getAllIssueRequests = async (req, res) => {
   try {
@@ -189,8 +224,8 @@ const getMyIssueRequests = async (req, res) => {
 };
 
 // ================= APPROVE ISSUE REQUEST =================
-// All stock deductions and request changes happen in one
-// MongoDB transaction.
+// Stock is already reserved at request creation.
+// Do NOT deduct stock again here.
 
 const approveIssueRequest = async (req, res) => {
   const session = await mongoose.startSession();
@@ -205,14 +240,10 @@ const approveIssueRequest = async (req, res) => {
     let approvedRequest;
 
     await session.withTransaction(async () => {
-      const issueRequest = await IssueRequest.findById(id)
-        .session(session);
+      const issueRequest = await IssueRequest.findById(id).session(session);
 
       if (!issueRequest) {
-        throw new AppError(
-          "Issue request not found",
-          404
-        );
+        throw new AppError("Issue request not found", 404);
       }
 
       if (issueRequest.status !== "pending") {
@@ -222,52 +253,20 @@ const approveIssueRequest = async (req, res) => {
         );
       }
 
-      if (
-        !Array.isArray(issueRequest.items) ||
-        issueRequest.items.length === 0
-      ) {
-        throw new AppError(
-          "Request has no components",
-          400
-        );
+      if (!Array.isArray(issueRequest.items) || !issueRequest.items.length) {
+        throw new AppError("Request has no components", 400);
       }
 
-      // Deduct stock conditionally.
-      // If any item has insufficient stock, throw an error.
-      // The transaction will roll back every prior deduction.
-
+      // Verify that requested components still exist.
       for (const item of issueRequest.items) {
-        const updatedComponent =
-          await Component.findOneAndUpdate(
-            {
-              _id: item.component,
-              quantity: { $gte: item.quantity },
-            },
-            {
-              $inc: { quantity: -item.quantity },
-            },
-            {
-              new: true,
-              session,
-              runValidators: true,
-            }
-          );
+        const exists = await Component.exists({
+          _id: item.component,
+        }).session(session);
 
-        if (!updatedComponent) {
-          const exists = await Component.exists({
-            _id: item.component,
-          }).session(session);
-
-          if (!exists) {
-            throw new AppError(
-              `${item.componentName} not found`,
-              404
-            );
-          }
-
+        if (!exists) {
           throw new AppError(
-            `Insufficient stock for ${item.componentName}`,
-            400
+            `${item.componentName} not found`,
+            404
           );
         }
       }
@@ -278,9 +277,7 @@ const approveIssueRequest = async (req, res) => {
 
       issueRequest.status = "approved";
       issueRequest.approvedAt = now;
-      issueRequest.approvedBy = String(
-        req.user._id
-      );
+      issueRequest.approvedBy = String(req.user._id);
       issueRequest.issuedAt = now;
       issueRequest.dueDate = dueDate;
 
@@ -297,10 +294,9 @@ const approveIssueRequest = async (req, res) => {
     console.error("Approve Issue Request Error:", error);
 
     return res.status(error.statusCode || 500).json({
-      message:
-        error.statusCode
-          ? error.message
-          : "Server error while approving request",
+      message: error.statusCode
+        ? error.message
+        : "Server error while approving request",
     });
   } finally {
     await session.endSession();
@@ -308,8 +304,11 @@ const approveIssueRequest = async (req, res) => {
 };
 
 // ================= REJECT ISSUE REQUEST =================
+// Restore reserved stock when a pending request is rejected.
 
 const rejectIssueRequest = async (req, res) => {
+  const session = await mongoose.startSession();
+
   try {
     const { id } = req.params;
     const { rejectionReason } = req.body;
@@ -322,68 +321,82 @@ const rejectIssueRequest = async (req, res) => {
       typeof rejectionReason !== "string" ||
       !rejectionReason.trim()
     ) {
-      throw new AppError(
-        "Rejection reason is required",
-        400
-      );
+      throw new AppError("Rejection reason is required", 400);
     }
 
-    // Conditional update prevents two admins from
-    // rejecting/processing the same pending request.
+    let rejectedRequest;
 
-    const issueRequest =
-      await IssueRequest.findOneAndUpdate(
-        {
-          _id: id,
-          status: "pending",
-        },
-        {
-          $set: {
-            status: "rejected",
-            rejectedAt: new Date(),
-            rejectionReason: rejectionReason.trim(),
-          },
-        },
-        {
-          new: true,
-          runValidators: true,
-        }
-      );
+    await session.withTransaction(async () => {
+      const issueRequest = await IssueRequest.findById(id).session(session);
 
-    if (!issueRequest) {
-      const existing = await IssueRequest.findById(id);
+      if (!issueRequest) {
+        throw new AppError("Issue request not found", 404);
+      }
 
-      if (!existing) {
+      if (issueRequest.status !== "pending") {
         throw new AppError(
-          "Issue request not found",
-          404
+          `Request is already ${issueRequest.status}`,
+          400
         );
       }
 
-      throw new AppError(
-        `Request is already ${existing.status}`,
-        400
-      );
-    }
+      if (!Array.isArray(issueRequest.items) || !issueRequest.items.length) {
+        throw new AppError("Request has no components", 400);
+      }
+
+      // Check all components before restoring any stock.
+      for (const item of issueRequest.items) {
+        const exists = await Component.exists({
+          _id: item.component,
+        }).session(session);
+
+        if (!exists) {
+          throw new AppError(
+            `${item.componentName} not found. Cannot restore stock.`,
+            404
+          );
+        }
+      }
+
+      // Restore all reserved quantities.
+      for (const item of issueRequest.items) {
+        await Component.updateOne(
+          { _id: item.component },
+          {
+            $inc: { quantity: item.quantity },
+          },
+          { session }
+        );
+      }
+
+      issueRequest.status = "rejected";
+      issueRequest.rejectedAt = new Date();
+      issueRequest.rejectionReason = rejectionReason.trim();
+
+      await issueRequest.save({ session });
+
+      rejectedRequest = issueRequest;
+    });
 
     return res.status(200).json({
-      message: "Issue request rejected successfully",
-      issueRequest,
+      message: "Issue request rejected and stock restored successfully",
+      issueRequest: rejectedRequest,
     });
   } catch (error) {
     console.error("Reject Issue Request Error:", error);
 
     return res.status(error.statusCode || 500).json({
-      message:
-        error.statusCode
-          ? error.message
-          : "Server error while rejecting request",
+      message: error.statusCode
+        ? error.message
+        : "Server error while rejecting issue request",
     });
+  } finally {
+    await session.endSession();
   }
 };
 
 // ================= RETURN ISSUE REQUEST =================
-// Stock restoration and status update are atomic.
+// Restore stock when an approved request is returned.
 
 const returnIssueRequest = async (req, res) => {
   const session = await mongoose.startSession();
@@ -398,14 +411,10 @@ const returnIssueRequest = async (req, res) => {
     let returnedRequest;
 
     await session.withTransaction(async () => {
-      const issueRequest = await IssueRequest.findById(id)
-        .session(session);
+      const issueRequest = await IssueRequest.findById(id).session(session);
 
       if (!issueRequest) {
-        throw new AppError(
-          "Issue request not found",
-          404
-        );
+        throw new AppError("Issue request not found", 404);
       }
 
       if (issueRequest.status !== "approved") {
@@ -415,18 +424,11 @@ const returnIssueRequest = async (req, res) => {
         );
       }
 
-      if (
-        !Array.isArray(issueRequest.items) ||
-        issueRequest.items.length === 0
-      ) {
-        throw new AppError(
-          "Request has no components",
-          400
-        );
+      if (!Array.isArray(issueRequest.items) || !issueRequest.items.length) {
+        throw new AppError("Request has no components", 400);
       }
 
-      // Validate every referenced component before restoration.
-
+      // Check all components before restoring stock.
       for (const item of issueRequest.items) {
         const exists = await Component.exists({
           _id: item.component,
@@ -440,8 +442,7 @@ const returnIssueRequest = async (req, res) => {
         }
       }
 
-      // Restore every component's stock.
-
+      // Restore returned quantities.
       for (const item of issueRequest.items) {
         await Component.updateOne(
           { _id: item.component },
@@ -468,10 +469,9 @@ const returnIssueRequest = async (req, res) => {
     console.error("Return Issue Request Error:", error);
 
     return res.status(error.statusCode || 500).json({
-      message:
-        error.statusCode
-          ? error.message
-          : "Server error while returning components",
+      message: error.statusCode
+        ? error.message
+        : "Server error while returning components",
     });
   } finally {
     await session.endSession();
@@ -479,7 +479,7 @@ const returnIssueRequest = async (req, res) => {
 };
 
 // ================= GET OVERDUE ISSUE REQUESTS =================
-// This endpoint must be admin-protected in routes.
+// Admin protected route.
 
 const getOverdueIssueRequests = async (req, res) => {
   try {
@@ -506,7 +506,7 @@ const getOverdueIssueRequests = async (req, res) => {
   }
 };
 
-/* ========== STUDENT USAGE REPORT ========== */
+// ================= STUDENT USAGE REPORT =================
 
 const getStudentUsageReport = async (req, res) => {
   try {
@@ -539,7 +539,6 @@ const getStudentUsageReport = async (req, res) => {
       }
 
       const student = studentsMap.get(key);
-
       student.totalRequests++;
 
       const isOverdue =
@@ -604,6 +603,7 @@ const getStudentUsageReport = async (req, res) => {
     });
   }
 };
+
 // ================= EXPORT =================
 
 module.exports = {
@@ -616,4 +616,3 @@ module.exports = {
   getOverdueIssueRequests,
   getStudentUsageReport,
 };
-
