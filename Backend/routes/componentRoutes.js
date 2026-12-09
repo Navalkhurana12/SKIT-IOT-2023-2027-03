@@ -1,3 +1,4 @@
+
 const express = require("express");
 
 const router = express.Router();
@@ -29,6 +30,13 @@ router.post(
   upload.single("image"),
   addComponent
 );
+
+// ======================================================
+// PUBLIC INVENTORY ROUTE
+// IMPORTANT: Keep this before /:id
+// ======================================================
+
+router.get("/public", getPublicComponents);
 
 // ======================================================
 // GET ALL COMPONENTS
@@ -105,7 +113,4 @@ router.patch(
   decreaseStock
 );
 
-
-// Public inventory route
-router.get("/public", getPublicComponents);
 module.exports = router;

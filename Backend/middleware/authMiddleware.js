@@ -1,10 +1,11 @@
+
 const jwt = require("jsonwebtoken");
 const User = require("../models/User");
 
 const protect = async (req, res, next) => {
   let token;
 
-  // Bearer token
+  // Check Bearer token
   if (
     req.headers.authorization &&
     req.headers.authorization.startsWith("Bearer ")
@@ -12,13 +13,14 @@ const protect = async (req, res, next) => {
     token = req.headers.authorization.split(" ")[1];
   }
 
-  // Cookie token
-  if (!token && req.cookies && req.cookies.token) {
+  // Check HTTP-only cookie
+  if (!token && req.cookies?.token) {
     token = req.cookies.token;
   }
 
   if (!token) {
     return res.status(401).json({
+      success: false,
       message: "Not authorized, no token",
     });
   }
@@ -27,13 +29,12 @@ const protect = async (req, res, next) => {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
     // ADMIN
-    // Admin is environment-based, not stored in MongoDB
     if (decoded.role === "admin") {
       req.user = {
         _id: "admin",
         userId: "admin",
         name: "Admin",
-        email: process.env.ADMIN_EMAIL || "admin@skit.ac.in",
+        email: process.env.ADMIN_ID || "admin@skit.ac.in",
         role: "admin",
         isVerified: true,
       };
@@ -46,20 +47,38 @@ const protect = async (req, res, next) => {
 
     if (!user) {
       return res.status(401).json({
+        success: false,
         message: "Not authorized, user not found",
       });
     }
 
+    // Store complete user document
     req.user = user;
 
-    next();
+    return next();
+
   } catch (error) {
-    console.error("Auth error:", error);
+    console.error("Auth Middleware Error:", error.message);
 
     return res.status(401).json({
+      success: false,
       message: "Not authorized, token failed",
     });
   }
 };
 
-module.exports = { protect };
+const adminOnly = (req, res, next) => {
+  if (req.user && req.user.role === "admin") {
+    return next();
+  }
+
+  return res.status(403).json({
+    success: false,
+    message: "Access denied. Admin only.",
+  });
+};
+
+module.exports = {
+  protect,
+  adminOnly,
+};

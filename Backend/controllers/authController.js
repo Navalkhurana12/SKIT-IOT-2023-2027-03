@@ -9,14 +9,9 @@ const sendOTPEmail = require("../utils/sendEmail");
 
 const generateToken = (userId, role) => {
   return jwt.sign(
-    {
-      userId,
-      role,
-    },
+    { userId, role },
     process.env.JWT_SECRET,
-    {
-      expiresIn: "7d",
-    }
+    { expiresIn: "7d" }
   );
 };
 
@@ -32,6 +27,7 @@ const sendToken = (res, userId, role) => {
     secure: process.env.NODE_ENV === "production",
     sameSite:
       process.env.NODE_ENV === "production" ? "none" : "lax",
+    path: "/",
     maxAge: 7 * 24 * 60 * 60 * 1000,
   });
 
@@ -53,7 +49,6 @@ const signup = async (req, res) => {
       phone,
     } = req.body;
 
-    // Check required fields
     if (!name || !rollNo || !email || !password || !phone) {
       return res.status(400).json({
         success: false,
@@ -72,10 +67,8 @@ const signup = async (req, res) => {
       });
     }
 
-    // Normalize email
     const normalizedEmail = email.toLowerCase().trim();
 
-    // Only SKIT email allowed
     if (!normalizedEmail.endsWith("@skit.ac.in")) {
       return res.status(400).json({
         success: false,
@@ -83,10 +76,8 @@ const signup = async (req, res) => {
       });
     }
 
-    // Normalize roll number
     const normalizedRollNo = rollNo.toUpperCase().trim();
 
-    // Check existing user
     const existingUser = await User.findOne({
       $or: [
         { email: normalizedEmail },
@@ -103,17 +94,14 @@ const signup = async (req, res) => {
       });
     }
 
-    // Generate 6 digit OTP
     const otp = Math.floor(
       100000 + Math.random() * 900000
     ).toString();
 
-    // OTP expires in 10 minutes
     const otpExpires = new Date(
       Date.now() + 10 * 60 * 1000
     );
 
-    // Create user
     const user = await User.create({
       name: name.trim(),
       rollNo: normalizedRollNo,
@@ -121,16 +109,12 @@ const signup = async (req, res) => {
       password,
       phone: normalizedPhone,
       avatar: avatar || "",
-
-      // User can never choose admin during signup
       role: "user",
-
       isVerified: false,
       otp,
       otpExpires,
     });
 
-    // Send OTP to SKIT email
     await sendOTPEmail(normalizedEmail, otp);
 
     return res.status(201).json({
@@ -156,7 +140,6 @@ const verifyOTP = async (req, res) => {
   try {
     const { email, otp } = req.body;
 
-    // Check required fields
     if (!email || !otp) {
       return res.status(400).json({
         success: false,
@@ -164,11 +147,8 @@ const verifyOTP = async (req, res) => {
       });
     }
 
-    // Normalize email
     const normalizedEmail = email.toLowerCase().trim();
 
-    // OTP and otpExpires have select:false
-    // so explicitly select them
     const user = await User.findOne({
       email: normalizedEmail,
     }).select("+otp +otpExpires");
@@ -180,7 +160,6 @@ const verifyOTP = async (req, res) => {
       });
     }
 
-    // Already verified
     if (user.isVerified) {
       return res.status(400).json({
         success: false,
@@ -188,7 +167,6 @@ const verifyOTP = async (req, res) => {
       });
     }
 
-    // Check OTP expiry
     if (
       !user.otpExpires ||
       user.otpExpires < new Date()
@@ -199,7 +177,6 @@ const verifyOTP = async (req, res) => {
       });
     }
 
-    // Check OTP
     if (user.otp !== otp.toString()) {
       return res.status(400).json({
         success: false,
@@ -207,16 +184,12 @@ const verifyOTP = async (req, res) => {
       });
     }
 
-    // OTP correct
     user.isVerified = true;
-
-    // Remove OTP after successful verification
     user.otp = undefined;
     user.otpExpires = undefined;
 
     await user.save();
 
-    // Generate JWT and set HTTP-only cookie
     sendToken(res, user._id.toString(), user.role);
 
     return res.status(200).json({
@@ -248,7 +221,6 @@ const verifyOTP = async (req, res) => {
 // LOGIN
 // ======================================================
 
-
 const login = async (req, res) => {
   try {
     const { email, password } = req.body;
@@ -262,18 +234,13 @@ const login = async (req, res) => {
 
     const normalizedEmail = email.toLowerCase().trim();
 
-    // =====================================
     // ADMIN LOGIN
-    // =====================================
-
     const adminEmail = (process.env.ADMIN_ID || "")
       .toLowerCase()
       .trim();
 
     const adminPassword = process.env.ADMIN_PASSWORD;
 
-    // Admin is identified by configured email.
-    // Frontend does not need to send role.
     if (normalizedEmail === adminEmail && adminEmail) {
       if (password !== adminPassword) {
         return res.status(401).json({
@@ -297,10 +264,7 @@ const login = async (req, res) => {
       });
     }
 
-    // =====================================
     // STUDENT LOGIN
-    // =====================================
-
     const user = await User.findOne({
       email: normalizedEmail,
     }).select("+password");
@@ -364,15 +328,19 @@ const login = async (req, res) => {
 };
 
 // ======================================================
-// GET CURRENT USER
+// GET CURRENT USER - FIXED
 // ======================================================
 
 const getMe = async (req, res) => {
   try {
-    // ==================================================
-    // ADMIN
-    // ==================================================
+    if (!req.user) {
+      return res.status(401).json({
+        success: false,
+        message: "Not authorized",
+      });
+    }
 
+    // ADMIN
     if (req.user.role === "admin") {
       return res.status(200).json({
         success: true,
@@ -386,18 +354,11 @@ const getMe = async (req, res) => {
       });
     }
 
-    // ==================================================
-    // NORMAL USER
-    // ==================================================
+    // STUDENT
+    // protect middleware already fetched the user.
+    // No need to query MongoDB again.
 
-    const user = await User.findById(req.user.userId);
-
-    if (!user) {
-      return res.status(404).json({
-        success: false,
-        message: "User not found",
-      });
-    }
+    const user = req.user;
 
     return res.status(200).json({
       success: true,
@@ -428,9 +389,12 @@ const getMe = async (req, res) => {
 // ======================================================
 
 const logout = async (req, res) => {
-  res.cookie("token", "", {
+  res.clearCookie("token", {
     httpOnly: true,
-    expires: new Date(0),
+    secure: process.env.NODE_ENV === "production",
+    sameSite:
+      process.env.NODE_ENV === "production" ? "none" : "lax",
+    path: "/",
   });
 
   return res.status(200).json({
