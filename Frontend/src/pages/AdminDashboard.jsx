@@ -14,11 +14,15 @@ import {
 import Sidebar from "../components/dashboard/Sidebar";
 import Navbar from "../components/dashboard/Navbar";
 import StatCard from "../components/dashboard/StatCard";
+
 import ReturnManagement from "../components/admin/ReturnManagement";
 import InventoryManagement from "../components/admin/InventoryManagement";
 import PendingRequests from "../components/admin/PendingRequests";
 import OverdueRequests from "../components/admin/OverdueRequests";
 import StudentReports from "../components/admin/StudentReports";
+import EventsManagement from "../components/admin/EventsManagement";
+import ProjectsManagement from "../components/admin/ProjectsManagement";
+
 import api from "../services/api";
 import { logoutUser } from "../features/auth/authSlice";
 
@@ -219,7 +223,9 @@ export default function AdminDashboard() {
               <div className="flex items-center gap-3">
                 <div
                   className={`rounded-lg p-3 ${
-                    outOfStock ? "bg-red-100" : "bg-orange-100"
+                    outOfStock
+                      ? "bg-red-100"
+                      : "bg-orange-100"
                   }`}
                 >
                   <AlertTriangle
@@ -363,9 +369,7 @@ export default function AdminDashboard() {
 
           <div className="mt-5 grid gap-5 sm:grid-cols-2">
             <div>
-              <p className="text-sm text-slate-500">
-                Name
-              </p>
+              <p className="text-sm text-slate-500">Name</p>
 
               <p className="mt-1 font-semibold text-slate-800">
                 {user?.name || "Administrator"}
@@ -373,9 +377,7 @@ export default function AdminDashboard() {
             </div>
 
             <div>
-              <p className="text-sm text-slate-500">
-                Email
-              </p>
+              <p className="text-sm text-slate-500">Email</p>
 
               <p className="mt-1 font-semibold text-slate-800">
                 {user?.email || "Not available"}
@@ -383,9 +385,7 @@ export default function AdminDashboard() {
             </div>
 
             <div>
-              <p className="text-sm text-slate-500">
-                Role
-              </p>
+              <p className="text-sm text-slate-500">Role</p>
 
               <p className="mt-1 font-semibold text-slate-800">
                 Administrator
@@ -407,10 +407,7 @@ export default function AdminDashboard() {
               }
               className="flex items-center gap-4 rounded-xl border border-slate-200 bg-white p-5 text-left shadow-sm transition hover:border-blue-300 hover:shadow-md"
             >
-              <Package
-                className="text-blue-600"
-                size={28}
-              />
+              <Package className="text-blue-600" size={28} />
 
               <div>
                 <h4 className="font-semibold text-slate-800">
@@ -518,14 +515,22 @@ export default function AdminDashboard() {
 
       case "Pending Requests":
         return <PendingRequests />;
+
       case "Return Management":
-         return <ReturnManagement />;
+        return <ReturnManagement />;
 
       case "Overdue Requests":
-          return <OverdueRequests />;   
+        return <OverdueRequests />;
 
       case "Student Reports":
-        return <StudentReports />;    
+        return <StudentReports />;
+
+      case "Manage Events":
+        return <EventsManagement />;
+
+      case "Manage Projects":
+        return <ProjectsManagement />;
+
       default:
         return (
           <div className="rounded-xl border border-slate-200 bg-white p-8 shadow-sm">
@@ -544,26 +549,25 @@ export default function AdminDashboard() {
   return (
     <div className="flex min-h-screen bg-slate-50">
 
-      {/* Sidebar */}
+      {/* Sidebar - No Logout */}
       <Sidebar
         role="admin"
         activePage={activePage}
         setActivePage={setActivePage}
         sidebarOpen={sidebarOpen}
         setSidebarOpen={setSidebarOpen}
-        user={user}
-        onLogout={handleLogout}
       />
 
       {/* Main Content */}
       <div className="min-w-0 flex-1">
 
-        {/* Navbar */}
+        {/* Navbar - Logout Dropdown */}
         <Navbar
           activePage={activePage}
           user={user}
           role="Admin"
           setSidebarOpen={setSidebarOpen}
+          onLogout={handleLogout}
         />
 
         {/* Page Content */}

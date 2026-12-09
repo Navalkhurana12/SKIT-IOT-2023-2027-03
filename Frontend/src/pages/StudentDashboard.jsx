@@ -13,10 +13,12 @@ import {
 import Sidebar from "../components/dashboard/Sidebar";
 import Navbar from "../components/dashboard/Navbar";
 import StatCard from "../components/dashboard/StatCard";
+
 import BrowseComponents from "../components/student/BrowseComponents";
 import Cart from "../components/student/Cart";
 import MyRequests from "../components/student/MyRequests";
 import ReturnStatus from "../components/student/ReturnStatus";
+
 import api from "../services/api";
 import { logoutUser } from "../features/auth/authSlice";
 
@@ -79,14 +81,14 @@ export default function StudentDashboard() {
           ]);
 
         console.log(
-  "COMPONENT API:",
-  JSON.stringify(componentResponse.data, null, 2)
-);
+          "COMPONENT API:",
+          JSON.stringify(componentResponse.data, null, 2)
+        );
 
-console.log(
-  "REQUEST API:",
-  JSON.stringify(requestResponse.data, null, 2)
-);
+        console.log(
+          "REQUEST API:",
+          JSON.stringify(requestResponse.data, null, 2)
+        );
 
         const components =
           componentResponse.data?.components;
@@ -95,15 +97,11 @@ console.log(
           requestResponse.data?.requests;
 
         if (!Array.isArray(components)) {
-          throw new Error(
-            "Invalid components API response"
-          );
+          throw new Error("Invalid components API response");
         }
 
         if (!Array.isArray(requests)) {
-          throw new Error(
-            "Invalid issue requests API response"
-          );
+          throw new Error("Invalid issue requests API response");
         }
 
         // Total available units in lab
@@ -175,8 +173,8 @@ console.log(
         if (isMounted) {
           setError(
             err.response?.data?.message ||
-            err.message ||
-            "Unable to load dashboard data"
+              err.message ||
+              "Unable to load dashboard data"
           );
         }
       } finally {
@@ -325,34 +323,40 @@ console.log(
     </>
   );
 
-  // TEMPORARY SECTIONS
- const renderContent = () => {
-  switch (activePage) {
-    case "Dashboard":
-      return <DashboardOverview />;
+  // RENDER DASHBOARD PAGES
+  const renderContent = () => {
+    switch (activePage) {
+      case "Dashboard":
+        return <DashboardOverview />;
 
-    case "Browse Components":
-      return <BrowseComponents />;
-    case "Cart":
-      return <Cart />;
-    case "My Requests":
-      return <MyRequests />;  
-    case "Return Status":
-      return <ReturnStatus />;  
-    default:
-      return (
-        <div className="rounded-xl border border-slate-200 bg-white p-8 shadow-sm">
-          <h2 className="text-xl font-bold text-[#102C57]">
-            {activePage}
-          </h2>
+      case "Browse Components":
+        return <BrowseComponents />;
 
-          <p className="mt-3 text-slate-500">
-            This section will be connected in the next development step.
-          </p>
-        </div>
-      );
-  }
-};
+      case "Cart":
+        return <Cart />;
+
+      case "My Requests":
+        return <MyRequests />;
+
+      case "Return Status":
+        return <ReturnStatus />;
+
+      default:
+        return (
+          <div className="rounded-xl border border-slate-200 bg-white p-8 shadow-sm">
+            <h2 className="text-xl font-bold text-[#102C57]">
+              {activePage}
+            </h2>
+
+            <p className="mt-3 text-slate-500">
+              This section will be connected in the next development step.
+            </p>
+          </div>
+        );
+    }
+  };
+
+  // MAIN LAYOUT
   return (
     <div className="flex min-h-screen bg-slate-50">
       <Sidebar
@@ -361,8 +365,6 @@ console.log(
         setActivePage={setActivePage}
         sidebarOpen={sidebarOpen}
         setSidebarOpen={setSidebarOpen}
-        user={user}
-        onLogout={handleLogout}
       />
 
       <div className="min-w-0 flex-1">
@@ -371,6 +373,7 @@ console.log(
           user={user}
           role="Student"
           setSidebarOpen={setSidebarOpen}
+          onLogout={handleLogout}
         />
 
         <main className="mx-auto max-w-[1600px] px-5 py-8 sm:px-8">

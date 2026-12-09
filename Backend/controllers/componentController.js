@@ -430,6 +430,28 @@ const getLowStockComponents = async (req, res) => {
   }
 };
 
+
+const getPublicComponents = async (req, res) => {
+  try {
+    const components = await Component.find()
+      .select("name category quantity minStock location description image")
+      .sort({ name: 1 });
+
+    res.status(200).json({
+      success: true,
+      count: components.length,
+      components,
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: "Failed to fetch inventory",
+    });
+  }
+};
+
+
+
 // ======================================================
 // EXPORT
 // ======================================================
@@ -443,4 +465,5 @@ module.exports = {
   increaseStock,
   decreaseStock,
   getLowStockComponents,
+  getPublicComponents
 };

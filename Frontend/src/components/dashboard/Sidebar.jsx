@@ -8,9 +8,9 @@ import {
   Boxes,
   AlertTriangle,
   BarChart3,
-  LogOut,
-  UserRound,
   X,
+  CalendarDays,
+  FolderKanban,
 } from "lucide-react";
 
 export default function Sidebar({
@@ -19,8 +19,6 @@ export default function Sidebar({
   setActivePage,
   sidebarOpen,
   setSidebarOpen,
-  user,
-  onLogout,
 }) {
   const isAdmin = role === "admin";
 
@@ -35,6 +33,8 @@ export default function Sidebar({
   const adminMenu = [
     { name: "Dashboard", icon: LayoutDashboard },
     { name: "Inventory Management", icon: Boxes },
+    { name: "Manage Events", icon: CalendarDays },
+    { name: "Manage Projects", icon: FolderKanban },
     { name: "Low Stock Alerts", icon: AlertTriangle },
     { name: "Pending Requests", icon: ClipboardList },
     { name: "Return Management", icon: RotateCcw },
@@ -62,7 +62,9 @@ export default function Sidebar({
         <div className="flex items-center justify-between border-b border-white/10 px-6 py-6">
           <div>
             <h1 className="text-xl font-bold">SKIT IoT</h1>
-            <p className="text-sm text-blue-200">Inventory System</p>
+            <p className="text-sm text-blue-200">
+              Inventory System
+            </p>
           </div>
 
           <button
@@ -74,7 +76,7 @@ export default function Sidebar({
         </div>
 
         {/* Navigation */}
-        <div className="px-5 py-5">
+        <div className="flex-1 overflow-y-auto px-5 py-5">
           <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-blue-300">
             {isAdmin ? "Admin Panel" : "Student Panel"}
           </p>
@@ -103,32 +105,6 @@ export default function Sidebar({
               );
             })}
           </nav>
-        </div>
-
-        {/* User and Logout */}
-        <div className="mt-auto border-t border-white/10 p-5">
-          <div className="mb-4 flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-white/15">
-              <UserRound size={21} />
-            </div>
-
-            <div className="min-w-0">
-              <p className="truncate text-sm font-semibold">
-                {user?.name || "User"}
-              </p>
-              <p className="text-xs capitalize text-blue-200">
-                {role || "Student"}
-              </p>
-            </div>
-          </div>
-
-          <button
-            onClick={onLogout}
-            className="flex w-full items-center gap-3 rounded-lg bg-red-500/15 px-4 py-3 text-sm font-semibold text-red-200 transition hover:bg-red-500/30"
-          >
-            <LogOut size={19} />
-            Logout
-          </button>
         </div>
       </aside>
     </>

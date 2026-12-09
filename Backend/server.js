@@ -10,7 +10,9 @@ const { MongodbConfig } = require("./config/db");
 const authRoutes = require("./routes/authRoutes");
 const componentRoutes = require("./routes/componentRoutes");
 const issueRequestRoutes = require("./routes/issueRequestRoutes");
-
+const eventRoutes = require("./routes/eventRoutes");
+const projectRoutes = require("./routes/projectRoutes");
+const statsRoutes = require("./routes/statsRoutes");
 const app = express();
 
 // Middleware
@@ -30,6 +32,9 @@ app.use(express.json());
 app.use("/api/auth", authRoutes);
 app.use("/api/components", componentRoutes);
 app.use("/api/issue-requests", issueRequestRoutes);
+app.use("/api/events", eventRoutes);
+app.use("/api/projects", projectRoutes);
+app.use("/api/stats", statsRoutes);
 
 // Root route
 app.get("/", (req, res) => {

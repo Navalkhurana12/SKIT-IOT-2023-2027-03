@@ -11,6 +11,7 @@ const {
   increaseStock,
   decreaseStock,
   getLowStockComponents,
+  getPublicComponents,
 } = require("../controllers/componentController");
 
 const { protect } = require("../middleware/authMiddleware");
@@ -104,4 +105,7 @@ router.patch(
   decreaseStock
 );
 
+
+// Public inventory route
+router.get("/public", getPublicComponents);
 module.exports = router;
