@@ -433,13 +433,33 @@ const getLowStockComponents = async (req, res) => {
 
 const getPublicComponents = async (req, res) => {
   try {
-    const components = await Component.find()
+    const limit = Math.min(parseInt(req.query.limit, 10) || 0, 50);
+    const search = (req.query.search || "").toString().trim().slice(0, 50);
+
+    const filter = {};
+    if (search) {
+      const regex = new RegExp(
+        search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+        "i"
+      );
+      filter.$or = [{ name: regex }, { category: regex }, { location: regex }];
+    }
+
+    let query = Component.find(filter)
       .select("name category quantity minStock location description image")
       .sort({ name: 1 });
+
+    if (limit) query = query.limit(limit);
+
+    const [components, total] = await Promise.all([
+      query,
+      Component.countDocuments(filter),
+    ]);
 
     res.status(200).json({
       success: true,
       count: components.length,
+      total,
       components,
     });
   } catch (error) {

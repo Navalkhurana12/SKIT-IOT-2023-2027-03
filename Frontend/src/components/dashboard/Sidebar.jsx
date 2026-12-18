@@ -1,4 +1,5 @@
-
+import { useNavigate } from "react-router-dom";
+import iotLogo from "../../assets/logo iot coe.png";
 import {
   LayoutDashboard,
   Package,
@@ -20,6 +21,7 @@ export default function Sidebar({
   sidebarOpen,
   setSidebarOpen,
 }) {
+  const navigate = useNavigate();
   const isAdmin = role === "admin";
 
   const studentMenu = [
@@ -60,12 +62,27 @@ export default function Sidebar({
       >
         {/* Logo */}
         <div className="flex items-center justify-between border-b border-white/10 px-6 py-6">
-          <div>
-            <h1 className="text-xl font-bold">SKIT IoT</h1>
-            <p className="text-sm text-blue-200">
-              Inventory System
-            </p>
-          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setSidebarOpen(false);
+              navigate("/");
+            }}
+            title="Go to Home"
+            className="flex items-center gap-3 text-left"
+          >
+            <img
+              src={iotLogo}
+              alt="SKIT IoT Center of Excellence"
+              className="h-14 w-14 rounded-full bg-white object-contain"
+            />
+            <div>
+              <h1 className="text-xl font-bold">SKIT IoT</h1>
+              <p className="text-sm text-blue-200">
+                Inventory System
+              </p>
+            </div>
+          </button>
 
           <button
             onClick={() => setSidebarOpen(false)}

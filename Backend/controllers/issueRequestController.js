@@ -19,7 +19,35 @@ const createIssueRequest = async (req, res) => {
   const session = await mongoose.startSession();
 
   try {
-    const { items, reason } = req.body;
+    const { items, reason, projectTitle, teamMembers } = req.body;
+
+    if (
+      typeof projectTitle !== "string" ||
+      !projectTitle.trim() ||
+      !Array.isArray(teamMembers) ||
+      teamMembers.length < 1 ||
+      teamMembers.length > 5
+    ) {
+      throw new AppError(
+        "Project title and student details (1 to 5 members) are required",
+        400
+      );
+    }
+
+    const cleanMembers = teamMembers.map((m) => ({
+      name: String(m?.name || "").trim(),
+      branch: String(m?.branch || "").trim(),
+      rollNo: String(m?.rollNo || "").trim(),
+      mobile: String(m?.mobile || "").trim(),
+      email: String(m?.email || "").trim(),
+    }));
+
+    if (cleanMembers.some((m) => !m.name || !m.branch || !m.rollNo || !m.mobile || !m.email)) {
+      throw new AppError(
+        "Name, branch, roll no, mobile and email are required for every student",
+        400
+      );
+    }
 
     if (
       !Array.isArray(items) ||
@@ -148,6 +176,8 @@ const createIssueRequest = async (req, res) => {
             rollNo: req.user.rollNo,
             phone: req.user.phone,
             items: requestItems,
+            projectTitle: projectTitle.trim().slice(0, 150),
+            teamMembers: cleanMembers,
             reason: reason.trim(),
             status: "pending",
           },

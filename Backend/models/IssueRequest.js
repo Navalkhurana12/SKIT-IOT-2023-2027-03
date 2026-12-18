@@ -51,6 +51,23 @@ items: [
       },
     ],
 
+    // Request form details
+    projectTitle: {
+      type: String,
+      trim: true,
+      maxlength: 150,
+    },
+
+    teamMembers: [
+      {
+        name: { type: String, trim: true, maxlength: 80 },
+        branch: { type: String, trim: true, maxlength: 60 },
+        rollNo: { type: String, trim: true, maxlength: 30 },
+        mobile: { type: String, trim: true, maxlength: 15 },
+        email: { type: String, trim: true, maxlength: 100 },
+      },
+    ],
+
     // Why user needs the component
     reason: {
       type: String,

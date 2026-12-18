@@ -7,8 +7,6 @@ import {
   Trash2,
   X,
   LoaderCircle,
-  Eye,
-  EyeOff,
   Star,
   StarOff,
 } from "lucide-react";
@@ -365,13 +363,13 @@ function ProjectsManagement() {
                   <button
                     onClick={() => togglePublish(project)}
                     title={project.isPublished ? "Unpublish" : "Publish"}
-                    className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-50"
+                    className={`rounded-lg px-3 py-2 text-xs font-semibold ${
+                      project.isPublished
+                        ? "border border-slate-200 text-slate-600 hover:bg-slate-50"
+                        : "bg-blue-600 text-white hover:bg-blue-700"
+                    }`}
                   >
-                    {project.isPublished ? (
-                      <EyeOff size={17} />
-                    ) : (
-                      <Eye size={17} />
-                    )}
+                    {project.isPublished ? "Unpublish" : "Publish"}
                   </button>
 
                   <button

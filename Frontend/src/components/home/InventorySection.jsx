@@ -1,33 +1,47 @@
 
 import { useEffect, useState } from "react";
 import { Package, Search, LoaderCircle } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import api from "../../services/api";
+
+const PREVIEW_LIMIT = 8;
 
 function Inventory() {
   const [components, setComponents] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [total, setTotal] = useState(0);
   const [search, setSearch] = useState("");
+  const navigate = useNavigate();
 
+  // Only 8 items (2 rows on large screens) are fetched; the rest live in the dashboard.
   useEffect(() => {
-    const fetchInventory = async () => {
+    const timer = setTimeout(async () => {
       try {
-        const response = await api.get("/components/public");
+        const response = await api.get("/components/public", {
+          params: { limit: PREVIEW_LIMIT, search: search.trim() },
+        });
         setComponents(response.data.components || []);
+        setTotal(response.data.total ?? response.data.components?.length ?? 0);
       } catch (error) {
         console.error("Inventory fetch error:", error);
       } finally {
         setLoading(false);
       }
-    };
+    }, 350);
 
-    fetchInventory();
-  }, []);
+    return () => clearTimeout(timer);
+  }, [search]);
 
-  const filteredComponents = components.filter((item) =>
-    `${item.name} ${item.category} ${item.location}`
-      .toLowerCase()
-      .includes(search.toLowerCase())
-  );
+  // Hard cap, even if the backend still returns everything (not restarted yet)
+  const filteredComponents = components.slice(0, PREVIEW_LIMIT);
+
+  // Keep exactly 2 rows at every breakpoint (1/2/3/4 columns)
+  const rowClass = (index) => {
+    if (index < 2) return "";
+    if (index < 4) return "hidden sm:block";
+    if (index < 6) return "hidden lg:block";
+    return "hidden xl:block";
+  };
 
   return (
     <section
@@ -72,14 +86,14 @@ function Inventory() {
         ) : (
           <>
             <p className="mb-5 text-sm font-medium text-slate-600">
-              Showing {filteredComponents.length} of {components.length} components
+              Showing a preview of {total} components
             </p>
 
             <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-              {filteredComponents.map((item) => (
+              {filteredComponents.map((item, index) => (
                 <div
                   key={item._id}
-                  className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-lg"
+                  className={`overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-lg ${rowClass(index)}`}
                 >
                   <div className="flex h-48 items-center justify-center bg-slate-100">
                     {item.image?.url ? (
@@ -122,6 +136,15 @@ function Inventory() {
                   </div>
                 </div>
               ))}
+            </div>
+
+            <div className="mt-8 text-center">
+              <button
+                onClick={() => navigate("/dashboard")}
+                className="rounded-xl bg-blue-600 px-8 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700"
+              >
+                Show All
+              </button>
             </div>
           </>
         )}
